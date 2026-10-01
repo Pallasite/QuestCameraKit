@@ -458,6 +458,34 @@ per `SingleTagObstacleHandoff.md`.
    to the device; the StreamingAssets template is the fallback.
 5. **Claude memory/plans are machine-local** — this document is the handoff;
    CLAUDE.md points here.
+6. **Unity-MCP package bumps break the *other* machine** — `*.dll` is
+   gitignored but `Assets/Plugins/NuGet/.nuget-installed.json` is tracked. When
+   one machine bumps `com.ivanmurzak.unity.mcp` and commits, the other machine
+   pulls a manifest claiming the new McpPlugin/ReflectorNet versions while its
+   on-disk DLLs are still the old ones. The resolver trusts the manifest
+   (version match + file exists), skips the download — even via *Force
+   Resolve* — and the package fails to compile (seen 2026-09-18:
+   `CS0115 ... CredentialProvider: no suitable method found to override`,
+   plus a downstream Burst `Failed to resolve assembly 'Assembly-CSharp-Editor'`).
+   Fix: check the real DLL version (file properties of
+   `Assets/Plugins/NuGet/McpPlugin.dll`), edit the three `com.IvanMurzak.*`
+   `version` fields in `.nuget-installed.json` to the versions actually on
+   disk, then run *Tools > AI Game Developer > Dependencies > Force Resolve
+   NuGet DLLs*. The resolver re-downloads and rewrites the manifest back to
+   the committed values (net-zero git diff). Unity-MCP 0.91.0+ gates its
+   asmdefs on a generation define (`UNITY_MCP_DEPS_<n>`) and self-heals from
+   this, so upgrading the main package is the simpler fix. During the repair
+   the six `com.ivanmurzak.unity.mcp.*` extension packages spew CS0246/CS0234
+   (`AIGD`, `GameObjectRef`, ...) for one pass - transient, ignore.
+7. **`ZXING_ENABLED` without the DLL deadlocks ALL compilation** -
+   `ProjectSettings.asset` commits `ZXING_ENABLED`, but `zxing.unity.dll` is
+   gitignored. On a machine without the DLL, `QrCodeScanner.cs` fails, which
+   kills Assembly-CSharp, which also stops `ZXingDefineSymbolChecker` (the
+   thing that would remove the define) and the Unity-MCP server from loading.
+   Fix: either copy `Assets/Plugins/zxing.unity.dll` from the primary machine,
+   or remove `ZXING_ENABLED` by hand in *Project Settings > Player > Other
+   Settings > Scripting Define Symbols* (Android tab is the one the Editor
+   compiles with). Do not commit the resulting `ProjectSettings.asset` churn.
 
 ## Unity MCP operational gotchas (hard-won; don't rediscover)
 
