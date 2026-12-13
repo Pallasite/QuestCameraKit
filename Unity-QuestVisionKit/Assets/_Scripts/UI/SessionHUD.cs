@@ -408,6 +408,26 @@ public sealed class SessionHUD : MonoBehaviour, IHudTransientSink
             _sb.Append("\n<size=80%>Participant: <b>").Append(SessionLogger.Instance.ParticipantId)
                .Append("</b> (from ").Append(SessionLogger.Instance.ParticipantSource).Append(")</size>");
         }
+
+        if (phase == SessionPhase.Setup || phase == SessionPhase.Ready)
+        {
+            // Crash recovery: an earlier session for this participant was cut
+            // short. Offer only - continuing is a deliberate HOLD X (Ready).
+            var resume = SessionResumeManager.Instance;
+            if (resume != null && resume.HasOffer)
+            {
+                _sb.Append("\n<color=").Append(ExperimentPalette.MidHex).Append("><b>Earlier session stopped at trial ")
+                   .Append(resume.OfferTrialNumber).Append("</b> (").Append(resume.OfferAgeMinutes).Append(" min ago).</color> ")
+                   .Append(phase == SessionPhase.Ready
+                       ? "<b>HOLD X</b> to continue there, or start normally to ignore."
+                       : "Place the obstacle, then HOLD X to continue there.");
+            }
+
+            // Pre-flight checklist summary (full list: diagnostics view).
+            var preflight = PreflightMonitor.Instance;
+            if (preflight != null && preflight.SummaryRichText.Length > 0)
+                _sb.Append('\n').Append(preflight.SummaryRichText);
+        }
         return _sb.ToString();
     }
 
@@ -482,6 +502,15 @@ public sealed class SessionHUD : MonoBehaviour, IHudTransientSink
             _sb.Append("\nlog: ").Append(state)
                .Append(" · ").Append(log.WrittenCount).Append('/')
                .Append(log.EnqueuedCount).Append(" rows");
+        }
+        // Full pre-flight list while it is live (Setup/Ready); it stops
+        // sampling once trials run, so it is not shown stale mid-session.
+        var preflight = PreflightMonitor.Instance;
+        var phaseNow = _flow != null ? _flow.Phase : SessionPhase.Setup;
+        if (preflight != null && preflight.FullRichText.Length > 0
+            && (phaseNow == SessionPhase.Setup || phaseNow == SessionPhase.Ready))
+        {
+            _sb.Append('\n').Append(preflight.FullRichText);
         }
         return _sb.ToString();
     }

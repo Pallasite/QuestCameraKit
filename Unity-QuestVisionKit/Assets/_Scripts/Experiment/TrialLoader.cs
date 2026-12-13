@@ -63,6 +63,25 @@ public class TrialLoader : MonoBehaviour
     /// <summary>True if the CSV file could not be found or parsed.</summary>
     public bool MissingData { get; private set; } = true;
 
+    /// <summary>Fingerprint of the parsed trial rows
+    /// (<see cref="TrialListFingerprint.OfRows"/>), "none" until a list has
+    /// loaded. Logged in <c>trial_csv</c>, shown nowhere - it exists so the
+    /// data can say WHICH list ran and crash recovery can tell "same list".</summary>
+    public string Fingerprint { get; private set; } = "none";
+
+    /// <summary>
+    /// Whether the trial list in use is the build's bundled template rather
+    /// than a file pushed for this participant. True/false once known; null
+    /// while the comparison is still running (a few frames after load) or when
+    /// the template could not be read.
+    ///
+    /// Why this exists: on a first launch with no pushed file the template is
+    /// COPIED to the runtime path, and from the next launch on that copy loads
+    /// as <c>source=runtime</c> - indistinguishable from a pushed file. The
+    /// comparison is by content, so it also flags copies made by older builds.
+    /// </summary>
+    public bool? IsTemplateCopy { get; private set; }
+
     /// <summary>Fired after CSV is successfully parsed.</summary>
     public event Action OnDataLoaded;
 
@@ -88,6 +107,8 @@ public class TrialLoader : MonoBehaviour
     {
         TrialConditions.Clear();
         MissingData = true;
+        Fingerprint = "none";
+        IsTemplateCopy = null;
         StartCoroutine(LoadCSVCoroutine());
     }
 
@@ -103,6 +124,9 @@ public class TrialLoader : MonoBehaviour
             string csvData = File.ReadAllText(runtimePath);
             ParseCSV(csvData, source: "runtime");
             Debug.Log($"[TrialLoader] Loaded {TrialCount} trials from: {runtimePath}");
+            // Provenance only - runs AFTER the list is loaded and announced, so
+            // nothing downstream waits on it.
+            yield return CheckTemplateOriginCoroutine(csvData);
             yield break;
         }
 
@@ -166,6 +190,56 @@ public class TrialLoader : MonoBehaviour
 
         ParseCSV(csvContent, source: "template");
         Debug.Log($"[TrialLoader] Loaded {TrialCount} trials from StreamingAssets template.");
+        IsTemplateCopy = true;
+        LogTemplateOrigin("template", TrialListFingerprint.OfText(csvContent), TrialListFingerprint.OfText(csvContent));
+    }
+
+    /// <summary>
+    /// Compare the runtime file's text with the bundled template's and record
+    /// whether they are the same list (see <see cref="IsTemplateCopy"/>).
+    /// Read-only; any failure leaves <see cref="IsTemplateCopy"/> null.
+    /// </summary>
+    private IEnumerator CheckTemplateOriginCoroutine(string runtimeText)
+    {
+        string streamingPath = Path.Combine(Application.streamingAssetsPath, StreamingAssetsFileName);
+        string templateText = null;
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        using (var request = UnityWebRequest.Get(streamingPath))
+        {
+            yield return request.SendWebRequest();
+            if (request.result == UnityWebRequest.Result.Success)
+                templateText = request.downloadHandler.text;
+        }
+#else
+        try
+        {
+            if (File.Exists(streamingPath)) templateText = File.ReadAllText(streamingPath);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[TrialLoader] Template read failed (origin check skipped): {e.Message}");
+        }
+        yield return null;
+#endif
+
+        if (string.IsNullOrEmpty(templateText))
+        {
+            IsTemplateCopy = null;
+            yield break;
+        }
+
+        string fileFp = TrialListFingerprint.OfText(runtimeText);
+        string templateFp = TrialListFingerprint.OfText(templateText);
+        IsTemplateCopy = fileFp == templateFp;
+        LogTemplateOrigin(IsTemplateCopy == true ? "template_copy" : "pushed", fileFp, templateFp);
+    }
+
+    private static void LogTemplateOrigin(string origin, string fileTextFp, string templateTextFp)
+    {
+        SessionLogger.Instance?.Enqueue(LogEvent.SessionEvent(
+            "trial_csv_origin",
+            $"origin={origin};file_text_fp={fileTextFp};template_text_fp={templateTextFp}"));
     }
 
     // ---- parsing ----
@@ -246,9 +320,11 @@ public class TrialLoader : MonoBehaviour
                 : null;
             if (DataWarning != null) Debug.LogWarning($"[TrialLoader] {DataWarning}");
 
+            Fingerprint = TrialListFingerprint.OfRows(TrialConditions.Values);
+
             SessionLogger.Instance?.Enqueue(LogEvent.SessionEvent(
                 "trial_csv",
-                $"source={source};rows={TrialConditions.Count};min={MinTrialNumber};max={MaxTrialNumber};duplicates={duplicates};gaps={gaps};invalid_lines={invalidLines}"));
+                $"source={source};rows={TrialConditions.Count};min={MinTrialNumber};max={MaxTrialNumber};duplicates={duplicates};gaps={gaps};invalid_lines={invalidLines};fingerprint={Fingerprint}"));
 
             MissingData = false;
             OnDataLoaded?.Invoke();

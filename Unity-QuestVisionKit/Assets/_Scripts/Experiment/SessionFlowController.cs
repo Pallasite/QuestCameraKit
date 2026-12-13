@@ -338,6 +338,21 @@ public sealed class SessionFlowController : MonoBehaviour
     /// <summary>Raw CSV trial number currently loaded (0 when no sequencer).</summary>
     public int CurrentTrialNumber => trialSequencer != null ? trialSequencer.CurrentTrialIndex : 0;
 
+    /// <summary>
+    /// Crash recovery only (<see cref="SessionResumeManager.AcceptOffer"/>):
+    /// carry the redo/skip counters of the session being continued into this
+    /// launch, so the Complete screen's totals cover the whole visit. Allowed
+    /// only before trials start - the counters are otherwise owned by the
+    /// actions above. Display state only; arms nothing, moves nothing.
+    /// </summary>
+    public bool RestoreCounters(int redoCount, int skipCount)
+    {
+        if (Phase != SessionPhase.Setup && Phase != SessionPhase.Ready) return false;
+        RedoCount = Mathf.Max(0, redoCount);
+        SkipCount = Mathf.Max(0, skipCount);
+        return true;
+    }
+
     /// <summary>Nearest EXISTING trial number in a direction; gap-correct. Pass-through
     /// so control surfaces drive trials through this class alone.</summary>
     public bool TryGetAdjacentTrial(int from, int direction, out int to)

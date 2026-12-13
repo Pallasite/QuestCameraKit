@@ -148,6 +148,54 @@ instead of 11.1 ms, which is the point.
       the CSV: there must be **no** `walk_phase=abandoned` row for the last
       trial and the skip count must be unchanged (`trial_seek ... abandoned=0`).
 
+## 6a. Pre-flight list (added 2026-12-12 - never yet run on a headset)
+
+- [ ] App launches and the session panel looks as before, plus one
+      "Pre-flight: ..." line in SETUP and READY. Logcat has no
+      `[Preflight]` warnings or exceptions.
+- [ ] Right-stick diagnostics view lists ten checks. Headset battery,
+      controller batteries, free storage, sessions on headset and display rate
+      show real numbers (not "not reported") that agree with the headset's own
+      menus.
+- [ ] With `P000` / no `participant.txt`: "Participant" is amber. Push a
+      real `participant.txt`, relaunch: it goes green.
+- [ ] With no pushed `trial_conditions.csv` (fresh install) and again on the
+      launch after that: "Trial list" is amber and says it is the built-in
+      TEMPLATE both times. Push a real list, relaunch: green.
+- [ ] Switch a controller off (pull a battery): "Controllers" goes red within
+      a couple of seconds and recovers when it is back.
+- [ ] Start trials with an amber item showing: Start still works (the list is
+      advisory). The line is gone during walks and while paused.
+- [ ] Frame rate in SETUP/READY is no worse than the previous build (the
+      checks run once a second, the folder count every ten).
+
+## 6b. Crash recovery (added 2026-12-12 - never yet run on a headset)
+
+Use a short trial list and a real participant ID.
+
+- [ ] Fresh launch with no earlier session: no "Earlier session" line.
+- [ ] Start trials, do 3-4 walks, then **force-quit mid-walk** (Quest menu ->
+      close the app, or `adb shell am force-stop <package>`).
+- [ ] Relaunch: SETUP shows "Earlier session stopped at trial N (M min ago)"
+      with N = the walk that was in progress, and tells you to place first.
+- [ ] HOLD X in SETUP: refused (long dull buzz) with "Place the obstacle
+      first".
+- [ ] Place the obstacle. In READY the line now says HOLD X. HOLD X: one long
+      + two short left buzzes, panel shows trial N, obstacle NOT armed yet.
+- [ ] HOLD both triggers: session runs from trial N to the end; the Complete
+      screen's redo/skip counts include the ones from before the quit.
+- [ ] Repeat the force-quit, relaunch, and this time **ignore the offer**
+      (HOLD both triggers): session starts at the first trial, the offer line
+      disappears.
+- [ ] Repeat, but change `participant.txt` before relaunching: no offer.
+      Same with an edited `trial_conditions.csv`: no offer.
+- [ ] Finish a session completely, relaunch: no offer.
+- [ ] Doff the headset mid-session for a minute, don it: session carries on
+      as before (the bookmark write on pause must not disturb anything).
+- [ ] R-grip + X still opens the trial picker, and HOLD X inside the picker
+      still commits the picked trial (the new HOLD X only applies when the
+      picker is closed and an offer is showing).
+
 ## 7. Pull + validate (USB)
 
 - [ ] `Tools\Pull-Sessions.ps1` → every real session bundle prints
@@ -167,6 +215,18 @@ instead of 11.1 ms, which is the point.
 - [ ] Every finesse nudge/reset from phase 1/3 appears as
       `finesse_nudge`/`finesse_reset` rows.
 - [ ] Corrections shrink-then-plateau per `SingleTagObstacleHandoff.md`.
+- [ ] (6a) Each session that reached Running has exactly one `preflight` row,
+      at the first `phase_change ... to=Running`, with plausible measured
+      values; `trial_csv` carries `fingerprint=`; a `trial_csv_origin` row
+      follows it with the `origin=` you expect.
+- [ ] (6b) Every launch has one `resume_check` row. The continued launch has
+      `session_resume` with `prev_session=` naming the earlier folder and a
+      `trial_seek` row just before it; the ignored-offer launch has
+      `resume_declined`; the changed-participant and changed-list launches
+      have `verdict=ParticipantChanged` / `TrialListChanged`.
+- [ ] (6b) `Validate-Session.ps1` still prints PASS for the bundle that was
+      force-quit (it has a `start` with no `end` at its tail - if the
+      validator objects to that, note it; do not change the data).
 
 ## 8. Optional A/B + battery
 
