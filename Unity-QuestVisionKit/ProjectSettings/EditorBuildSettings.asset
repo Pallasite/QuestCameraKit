@@ -6,33 +6,6 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 0
-    path: Assets/Samples/3 QRCodeTracking/QRCodeTracking.unity
-    guid: 987cb8b6148ad48e2882cf1a7a847068
-  - enabled: 0
-    path: Assets/Samples/4 Shaders/CameraMappingForShaders.unity
-    guid: fc38ce993dd1495bb87751c2ec56a145
-  - enabled: 0
-    path: Assets/Samples/8 AprilTagTracking/April Tracking.unity
-    guid: 14834be8f39447248b5729ca355dc142
-  - enabled: 0
-    path: Assets/Samples/9 AprilTagSpatialAnchor/AprilTag Spatial Anchor.unity
-    guid: f379b0ee2694d9b4698255e0552d6b76
-  - enabled: 0
-    path: Assets/Samples/9 AprilTagSpatialAnchor/AprilTag Spatial Anchor Right Eye.unity
-    guid: d054aa425e866cf4283f8ec773a503c9
-  - enabled: 0
-    path: Assets/_Scenes/Triangle April.unity
-    guid: 79e951ea92ecb6d40809f1fd6ff7e4c1
-  - enabled: 0
-    path: Assets/_Scenes/Triangle Constellation April.unity
-    guid: d7ba6af8a14bf6541ae8a7d399b08e59
-  - enabled: 0
-    path: Assets/_Scenes/Triangle Constellation Pairing Down.unity
-    guid: e1c44c628fccb484ab65b577a464f7e6
-  - enabled: 0
-    path: Assets/_Scenes/Triangle Constellation Pairing Down (Corrected).unity
-    guid: d765a7b8dbd8cb14789860ce6b2de267
-  - enabled: 0
     path: Assets/_Scenes/Single Tag Obstacle - Lifted.unity
     guid: 4db5ed17ac4adf5499bd28b494b35df5
   - enabled: 1

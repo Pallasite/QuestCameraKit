@@ -87,6 +87,19 @@ Covered by the off-device tests; **not run on a headset** - section 6c of
 `DeviceTestScript.md`. Until a build with this change is on the headset, the
 old behavior is still live there: copy sessions off first.
 
+**Added 2026-12-13 - archive.** The seven upstream demo samples
+(`Samples/1` to `7`), the four Triangle scenes, the three early AprilTag test
+scenes, `_Recovery`, the root-level analysis files and the root ZXing folder
+moved to `Archive/` at the repository root (outside `Assets`, so Unity no
+longer imports or compiles them). `Archive/README.md` lists everything and how
+to restore it. The build-scene list now holds only the two experiment scenes.
+A static scan found nothing left in the project that refers to the archived
+files; **the project has not been opened in Unity since**, so the first open
+will re-import and is the real test. If Unity reports a missing script or
+asset on the Scratch or Lifted scene, move the named folder back and say so.
+The `analysis_2026-05-21/` folder mentioned further down is now
+`Archive/analysis/analysis_2026-05-21/`.
+
 **Pilot baseline.** The newest headset build on the main PC is
 `QVK-SoloTag_0.1.0_2026-08-18_1609_b81712a-dirty_dev.apk` (development build,
 made from `b81712a` plus unsaved changes). Those changes were committed later

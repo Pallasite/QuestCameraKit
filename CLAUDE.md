@@ -43,6 +43,12 @@ scene). All real work sits on one linear chain of branches; the newest is
   `Unity-QuestVisionKit/Assets/_Scripts/Logging/LogAnalysisHandoff.md` is the
   contract with downstream analysis.
 
+- **Archive.** `Archive/` at the repository root holds what is no longer part
+  of the working project: the seven upstream demo samples, the Triangle and
+  early AprilTag test scenes, `_Recovery`, old analysis files. It is outside
+  `Assets`, so Unity does not import it. `Archive/README.md` says what is
+  there and how to restore it. Do not add to the build from it uninvited.
+
 ## Workflow rules
 
 1. **Keep the analyst handoff doc in sync with the loggers.** Whenever you change

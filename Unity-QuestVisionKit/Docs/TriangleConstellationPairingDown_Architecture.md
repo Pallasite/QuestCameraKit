@@ -1,5 +1,7 @@
 # Triangle Constellation Pairing Down - Scene Architecture
 
+> **Archived 2026-12-13.** The Triangle scenes this document describes were set aside in the June 2026 simplification and now live in `Archive/Unity-Assets/_Scenes/` at the repository root. Kept for history.
+
 ## Overview
 
 This scene implements a **stereo AprilTag tracking and drift correction pipeline** for Meta Quest 3. It detects AprilTag markers using both passthrough cameras, triangulates their 3D positions, builds a constellation-based spatial anchor, and continuously corrects for VR tracking drift using RANSAC + Kabsch rigid-body alignment. An experimenter can fine-tune obstacle placement in real-time using Quest controllers.

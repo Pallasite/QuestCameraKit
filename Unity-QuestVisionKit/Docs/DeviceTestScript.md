@@ -148,6 +148,19 @@ instead of 11.1 ms, which is the point.
       the CSV: there must be **no** `walk_phase=abandoned` row for the last
       trial and the skip count must be unchanged (`trial_seek ... abandoned=0`).
 
+## 5a. First open after the archive move (added 2026-12-13 - Unity Editor, before building)
+
+- [ ] Open the project in Unity. It re-imports (the demo samples are gone
+      from `Assets`); wait for it to finish. **Console shows no compile
+      errors.**
+- [ ] Open `Single Tag Obstacle - Scratch`: no "missing script" or "missing
+      prefab" entries in the Hierarchy, no pink (missing shader) materials.
+      Same for `Single Tag Obstacle - Lifted`.
+- [ ] File > Build Profiles lists exactly the two Single Tag Obstacle scenes,
+      Scratch ticked.
+- [ ] Build once. If anything is reported missing, note the name: the fix is
+      to move that folder back from `Archive/` (see `Archive/README.md`).
+
 ## 6a. Pre-flight list (added 2026-12-12 - never yet run on a headset)
 
 - [ ] App launches and the session panel looks as before, plus one
