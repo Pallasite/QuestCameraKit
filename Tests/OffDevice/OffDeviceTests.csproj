@@ -17,5 +17,6 @@
     <Compile Include="..\..\Unity-QuestVisionKit\Assets\_Scripts\Experiment\TrialListFingerprint.cs" Link="Linked\TrialListFingerprint.cs" />
     <Compile Include="..\..\Unity-QuestVisionKit\Assets\_Scripts\Experiment\SessionCheckpoint.cs" Link="Linked\SessionCheckpoint.cs" />
     <Compile Include="..\..\Unity-QuestVisionKit\Assets\_Scripts\Experiment\PreflightCheck.cs" Link="Linked\PreflightCheck.cs" />
+    <Compile Include="..\..\Unity-QuestVisionKit\Assets\Scripts\QuestBuild\SessionRetention.cs" Link="Linked\SessionRetention.cs" />
   </ItemGroup>
 </Project>

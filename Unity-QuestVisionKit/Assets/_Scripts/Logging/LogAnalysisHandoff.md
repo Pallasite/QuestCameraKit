@@ -170,8 +170,14 @@ session folder is the signal that the session ran on a production build.
 **On-device session retention across re-installs.** `adb install -r` (used by
 `Tools/Install-LatestAPK.ps1` and the Build Panel's auto-deploy flow) preserves
 the app's `persistentDataPath`, so `Sessions/<sessionId>/` folders from previous
-builds remain on the device after a new install. The dev-side `SessionLogger`
-trims folders beyond `maxSessionsRetainedOnDevice` (default 50) on each launch.
+builds remain on the device after a new install. On each launch the dev-side
+`SessionLogger` clears old folders beyond the newest
+`maxSessionsRetainedOnDevice` (default 50) - **but, from the 2026-12-13 build
+on, only idle launches**: a folder whose experiment CSV has at least one
+`walk_event` row is never deleted automatically (`QuestBuild.SessionRetention`;
+anything it cannot read is kept too). Builds before that date deleted the
+oldest folders whatever they held, so **a gap in an older headset's session
+history may be deleted data, not days without sessions**.
 The deploy flow also pre-pulls existing sessions before installing, so the
 local `<apkBase>.sessions/` mirror is always current — you can additionally run
 `Tools/Pull-Sessions.ps1` (with optional `-Cleanup`) at any time to refresh or

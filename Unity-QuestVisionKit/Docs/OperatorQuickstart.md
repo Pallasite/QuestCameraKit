@@ -57,7 +57,7 @@ While you are in SETUP or READY the panel carries one extra line:
 - **"Pre-flight: N to check"** (amber) - something is worth a look, and the
   line underneath says what (for example *"Participant: P000 is the
   placeholder"*, *"Headset battery: 48% - may not last a long session"*,
-  *"Sessions on headset: 44 of 50 kept - copy data to the PC soon"*).
+  *"Sessions on headset: 44 on the headset - copy data to the PC soon"*).
 - **"Pre-flight: N to fix"** (red) - something that would spoil the session:
   no trial list, data not being recorded, a controller missing, headset
   battery under 30%, storage nearly full, cameras not running.
@@ -223,10 +223,15 @@ Every app launch creates a folder under
 experiment data; this is the file the analyst needs.** Folders from idle
 launches are harmless to delete.
 
-**Copy sessions to the PC regularly.** At every launch the headset deletes
-all but the newest 50 session folders, and it does not tell real sessions
-from idle launches when it does. The pre-flight line warns when the count
-gets close.
+**Copy sessions to the PC regularly.** Until they are copied, the headset is
+the only place the data exists. The headset tidies up after itself, but only
+idle launches: beyond the newest 50 folders it removes those with no walks in
+them, and **never a folder that holds walk data**. The pre-flight line reminds
+you when sessions are piling up.
+
+*Builds made before 2026-12-13 are not that careful: they delete the oldest
+folders whatever is in them. If the headset still runs one of those, copy the
+sessions off before anything else.*
 
 ## If something looks wrong
 

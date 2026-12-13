@@ -196,6 +196,25 @@ Use a short trial list and a real participant ID.
       still commits the picked trial (the new HOLD X only applies when the
       picker is closed and an offer is showing).
 
+## 6c. Old-session clean-up keeps walk data (added 2026-12-13 - never yet run on a headset)
+
+**Copy every session off the headset before installing this build**
+(`Tools\Pull-Sessions.ps1`, no `-Cleanup`). This test is about deletion.
+
+- [ ] Note how many folders are under `Sessions/` on the headset
+      (`adb shell ls /sdcard/Android/data/<package>/files/Sessions | find /c /v ""`).
+- [ ] Launch the app. Logcat / `session.log` shows at most one
+      `[QuestBuild] Session clean-up: removed N idle launch folder(s), kept M
+      older folder(s) that hold walk data` line, and no exception near it.
+- [ ] Every folder that was pulled AND contains a CSV with `walk_event` rows
+      is still on the headset. Only folders without walk rows, older than the
+      newest 50, are gone.
+- [ ] A file `session_keep_index.txt` appears beside `Sessions/` once M > 0.
+- [ ] Launch does not take visibly longer than before (the clean-up runs off
+      the main thread).
+- [ ] Pre-flight "Sessions on headset" reads "N on the headset" and turns
+      amber from 40 upward.
+
 ## 7. Pull + validate (USB)
 
 - [ ] `Tools\Pull-Sessions.ps1` → every real session bundle prints

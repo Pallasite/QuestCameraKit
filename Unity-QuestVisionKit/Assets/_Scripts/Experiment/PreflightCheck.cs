@@ -199,11 +199,14 @@ public static class PreflightEvaluator
         const string id = "stored_sessions", label = "Sessions on headset";
         if (i.SessionsOnDevice < 0 || i.SessionsRetained <= 0)
             return Item(id, label, PreflightStatus.Unknown, "not counted");
-        string detail = i.SessionsOnDevice.ToString(CultureInfo.InvariantCulture) + " of " +
-                        i.SessionsRetained.ToString(CultureInfo.InvariantCulture) + " kept";
+        // The headset clears old IDLE launches beyond the limit on its own, but
+        // never a folder that holds walk data (QuestBuild.SessionRetention) - so
+        // a count at or past the limit means real sessions are piling up and
+        // exist only on this headset until someone copies them off.
+        string detail = i.SessionsOnDevice.ToString(CultureInfo.InvariantCulture) + " on the headset";
         if (i.SessionsOnDevice >= i.SessionsRetained)
             return Item(id, label, PreflightStatus.Warn,
-                detail + " - the OLDEST are deleted at each launch; copy data to the PC");
+                detail + " - sessions with walks are only stored here; copy them to the PC");
         if (i.SessionsOnDevice >= i.SessionsRetained * SessionsWarnFraction)
             return Item(id, label, PreflightStatus.Warn, detail + " - copy data to the PC soon");
         return Item(id, label, PreflightStatus.Ok, detail);

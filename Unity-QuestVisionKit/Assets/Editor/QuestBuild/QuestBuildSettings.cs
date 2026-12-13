@@ -20,7 +20,7 @@ namespace QuestBuild
         // Session-log extraction (Phase 2)
         public bool mirrorSessionLogs = true;       // mirror pulled session logs to cloudMirrorFolder
         public bool pullCleanupDevice = false;      // delete session files on device after a successful pull
-        public int maxSessionsRetainedOnDevice = 50; // SessionLogger trims older logs beyond this count
+        public int maxSessionsRetainedOnDevice = 50; // on launch, idle-launch session folders beyond this count are cleared (folders with walk data never are)
 
         // Deploy (Phase 5)
         public bool autoDeployOnBuildSuccess = false;  // pre-pull + install when a device is connected after Build APK Now

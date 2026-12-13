@@ -383,3 +383,10 @@ On the Quest, sessions land in `Application.persistentDataPath` which maps to
   is app working state, not data, and analysts can ignore it. No columns
   changed; `Tools/Validate-Session.ps1` is unaffected. **Not yet run on a
   headset as of this entry.**
+- **Retention change (2026-12-13, no schema change)** — the on-launch clean-up
+  of old session folders no longer deletes a folder that holds walk data (any
+  `walk_event` row in its experiment CSV); only idle launches beyond the newest
+  `maxSessionsRetainedOnDevice` are cleared. Earlier builds deleted the oldest
+  folders regardless of content. A second working-state file,
+  `session_keep_index.txt`, sits beside the `Sessions/` folder (a cache of
+  which old folders were found to hold walk data); analysts can ignore it.

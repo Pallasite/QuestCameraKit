@@ -68,14 +68,31 @@ method or revert the commit.
 - The new `.meta` files were written by hand (GUID only); Unity will fill in
   the rest on first import - commit whatever it rewrites.
 
-**Open decisions for the lab**
+**Decisions from the lab (2026-12-13)**
 
-- Should a red pre-flight item block Start, or stay advisory? (Advisory now.)
-- Session retention: the dev-side logger still deletes all but the newest 50
-  session folders at every launch, real sessions included. The pre-flight
-  list warns as the count approaches; the deletion itself is unchanged in
-  this pass.
-- The web console default (on, no password) is unchanged in this pass.
+- A red pre-flight item stays a warning for the pilot; it does not block Start.
+- The web console stays as it is (on, reachable over the same network and
+  over USB) - decided 2026-12-13: ease of connecting matters more here.
+- The tag filter stays empty on purpose - decided 2026-12-13: any tag is
+  accepted, the lab may print a new one at will.
+
+**Added 2026-12-13 - old-session clean-up no longer deletes walk data.**
+The dev-side logger used to delete all but the newest 50 session folders at
+every launch, real sessions included. It now goes through
+`QuestBuild.SessionRetention`: beyond the newest 50, a folder is deleted only
+if its experiment CSV has no `walk_event` row; anything unreadable is kept.
+The work runs off the main thread, and a small cache
+(`persistentDataPath/session_keep_index.txt`) avoids re-reading kept folders.
+Covered by the off-device tests; **not run on a headset** - section 6c of
+`DeviceTestScript.md`. Until a build with this change is on the headset, the
+old behavior is still live there: copy sessions off first.
+
+**Pilot baseline.** The newest headset build on the main PC is
+`QVK-SoloTag_0.1.0_2026-08-18_1609_b81712a-dirty_dev.apk` (development build,
+made from `b81712a` plus unsaved changes). Those changes were committed later
+as `2175c80`, so `2175c80` is the closest saved version to what the pilot
+runs. Unconfirmed until a session's `session.json` from the headset is read;
+no git tag exists for it yet.
 
 The wider review (what is fragile, what is dead weight, proposed order of
 refactor steps) lives outside the repo in the project's architecture review

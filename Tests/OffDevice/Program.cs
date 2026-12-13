@@ -25,6 +25,7 @@ internal static class Program
         CheckpointRejectsDamage();
         ResumeRules();
         Preflight();
+        Retention();
 
         Console.WriteLine();
         Console.WriteLine(_passed + " passed, " + _failed + " failed");
@@ -251,5 +252,107 @@ internal static class Program
         Check("preflight: build from unsaved changes warns", StatusOf(i, "build") == PreflightStatus.Warn);
         i = GoodInputs(); i.GitSha = "";
         Check("preflight: unstamped build is unknown", StatusOf(i, "build") == PreflightStatus.Unknown);
+    }
+
+    // ---- session retention (which old folders the headset may clear) ----
+
+    private const string CsvHeaderLine =
+        "schema_version,timestamp_session,frame_number,event_type,correction_source,mode,subtype,detail";
+
+    private static string MakeSession(string root, string name, DateTime mtimeUtc, bool withWalk,
+                                      bool experimentCsv = true, bool devCsvMentionsWalk = false)
+    {
+        string dir = System.IO.Path.Combine(root, name);
+        System.IO.Directory.CreateDirectory(dir);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "session.log"), "log\n");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "session.json"), "{}\n");
+        if (experimentCsv)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine(CsvHeaderLine);
+            sb.AppendLine("1,0.1,1,session_event,system,n/a,session_start,\"build=x\"");
+            sb.AppendLine("1,0.2,2,state_snapshot,apriltag_single,observe,,");
+            if (withWalk) sb.AppendLine("1,9.0,900,walk_event,system,n/a,,");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "P014_1700000000000.csv"), sb.ToString());
+        }
+        if (devCsvMentionsWalk)
+        {
+            // A dev CSV (no event_type header) must never count as walk data,
+            // whatever its rows happen to contain.
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "headset_poses.csv"),
+                "t,x,y,z\n1,0,0,0,walk_event,\n");
+        }
+        System.IO.Directory.SetLastWriteTimeUtc(dir, mtimeUtc);
+        return dir;
+    }
+
+    private static void Retention()
+    {
+        string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "qck_retention_" + Guid.NewGuid().ToString("N"));
+        string sessions = System.IO.Path.Combine(root, "Sessions");
+        string index = System.IO.Path.Combine(root, "session_keep_index.txt");
+        System.IO.Directory.CreateDirectory(sessions);
+        try
+        {
+            var t0 = new DateTime(2026, 9, 1, 12, 0, 0, DateTimeKind.Utc);
+            // Oldest first: a real session, an idle launch, a dev-only folder,
+            // then five recent idle launches.
+            string realOld   = MakeSession(sessions, "s01_real",  t0.AddDays(1), withWalk: true);
+            string idleOld   = MakeSession(sessions, "s02_idle",  t0.AddDays(2), withWalk: false);
+            string noCsvOld  = MakeSession(sessions, "s03_nocsv", t0.AddDays(3), withWalk: false, experimentCsv: false, devCsvMentionsWalk: true);
+            string realOld2  = MakeSession(sessions, "s04_real",  t0.AddDays(4), withWalk: true);
+            for (int n = 5; n <= 9; n++)
+                MakeSession(sessions, "s0" + n + "_idle", t0.AddDays(n), withWalk: false);
+
+            Check("retention: folder with a walk row holds walk data", QuestBuild.SessionRetention.HoldsWalkData(realOld));
+            Check("retention: idle launch holds no walk data", !QuestBuild.SessionRetention.HoldsWalkData(idleOld));
+            Check("retention: dev CSV alone is not walk data", !QuestBuild.SessionRetention.HoldsWalkData(noCsvOld));
+            Check("retention: missing folder is kept (cannot be judged)", QuestBuild.SessionRetention.HoldsWalkData(System.IO.Path.Combine(sessions, "nope")));
+
+            var r = QuestBuild.SessionRetention.Roll(sessions, 5, index);
+            Check("retention: two idle old folders deleted", r.Deleted == 2 && r.DeleteErrors == 0);
+            Check("retention: two old real sessions kept", r.KeptWithWalkData == 2);
+            Check("retention: real session 1 still on disk", System.IO.Directory.Exists(realOld));
+            Check("retention: real session 2 still on disk", System.IO.Directory.Exists(realOld2));
+            Check("retention: its CSV is intact", System.IO.File.Exists(System.IO.Path.Combine(realOld, "P014_1700000000000.csv")));
+            Check("retention: old idle launch removed", !System.IO.Directory.Exists(idleOld));
+            Check("retention: old dev-only folder removed", !System.IO.Directory.Exists(noCsvOld));
+            Check("retention: newest five untouched", System.IO.Directory.GetDirectories(sessions).Length == 7);
+            Check("retention: index remembers the kept folders",
+                System.IO.File.Exists(index) && System.IO.File.ReadAllText(index).Contains("s01_real")
+                && System.IO.File.ReadAllText(index).Contains("s04_real"));
+            Check("retention: kept folder's timestamp not disturbed",
+                System.IO.Directory.GetLastWriteTimeUtc(realOld) == t0.AddDays(1));
+
+            // Second launch: nothing new to delete, kept ones answered from the index.
+            var r2 = QuestBuild.SessionRetention.Roll(sessions, 5, index);
+            Check("retention: second pass deletes nothing", r2.Deleted == 0 && r2.KeptWithWalkData == 2);
+
+            // Many launches later the real sessions are still there.
+            for (int n = 10; n <= 40; n++)
+                MakeSession(sessions, "s" + n + "_idle", t0.AddDays(n), withWalk: false);
+            var r3 = QuestBuild.SessionRetention.Roll(sessions, 5, index);
+            Check("retention: 31 more idle launches clear only idle folders",
+                r3.KeptWithWalkData == 2 && System.IO.Directory.Exists(realOld) && System.IO.Directory.Exists(realOld2)
+                && System.IO.Directory.GetDirectories(sessions).Length == 7);
+
+            // A lost index costs only a re-read, never data.
+            System.IO.File.Delete(index);
+            var r4 = QuestBuild.SessionRetention.Roll(sessions, 5, index);
+            Check("retention: lost index still keeps real sessions", r4.Deleted == 0 && r4.KeptWithWalkData == 2);
+
+            // Cleared on purpose (after a pull): the index forgets it.
+            System.IO.Directory.Delete(realOld, true);
+            QuestBuild.SessionRetention.Roll(sessions, 5, index);
+            Check("retention: index forgets a folder that was cleared",
+                !System.IO.File.ReadAllText(index).Contains("s01_real") && System.IO.File.ReadAllText(index).Contains("s04_real"));
+
+            Check("retention: missing root is a no-op",
+                QuestBuild.SessionRetention.Roll(System.IO.Path.Combine(root, "absent"), 5, index).Deleted == 0);
+        }
+        finally
+        {
+            try { System.IO.Directory.Delete(root, true); } catch { }
+        }
     }
 }
