@@ -18,8 +18,8 @@ public enum SessionPhase
 
 /// <summary>
 /// The session phase machine: Setup -> Ready -> Running -> Paused -> Complete.
-/// Owns trial-loop arming EXCLUSIVELY (replaces <see cref="TrialLoopActivator"/>,
-/// whose arm-on-placement behavior let proximity trials fire while the
+/// Owns trial-loop arming EXCLUSIVELY (replaces the retired TrialLoopActivator,
+/// removed 2026-12, whose arm-on-placement behavior let proximity trials fire while the
 /// experimenter was still finesse-tuning next to the obstacle).
 ///
 /// Key rules:

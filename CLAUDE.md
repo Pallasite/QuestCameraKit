@@ -1,9 +1,11 @@
 # Repo notes for Claude
 
 QuestCameraKit is a Unity 6 (`6000.3.11f1`) Quest/Android project for a
-kinesiology drift-correction experiment at UW-Madison. Multi-phase build
-pipeline + session-logging infrastructure has been built up on the
-`ControllerCorrections` branch (see plan file pointer below).
+kinesiology obstacle-perturbation gait experiment at UW-Madison (a fork of
+xrdevrob/QuestCameraKit). The app that ships is ONE scene,
+`Assets/_Scenes/Single Tag Obstacle - Scratch.unity` (the only enabled build
+scene). All real work sits on one linear chain of branches; the newest is
+`SingleTagObstacle-Tier0`. `main` is the nearly untouched upstream fork point.
 
 ## Files Claude is likely to touch
 
@@ -25,8 +27,18 @@ pipeline + session-logging infrastructure has been built up on the
   - `TrackingEventsLogger.cs` (dev-only: tracking-quality transitions)
   - `HeadsetPoseLogger.cs` (dev-only: per-frame headset pose + 1Hz jitter stats)
   - `ControllerPoseLogger.cs` (dev-only: per-frame controller poses + 1Hz jitter stats)
-- **Correction subsystems.** `Unity-QuestVisionKit/Assets/_Scripts/Correction/`
-  (drift correctors + observer loggers).
+- **Experiment flow (the live system).**
+  `Unity-QuestVisionKit/Assets/_Scripts/Experiment/` (session phases, trial
+  loader/sequencer, obstacle trigger loop, operator controls, crash-recovery
+  checkpoint, pre-flight checks), `Assets/_Scripts/Placement/` (tag -> obstacle
+  placement chain), `Assets/_Scripts/UI/` (session HUD). Tag detection lives
+  under `Assets/Samples/8 AprilTagTracking/` and
+  `Assets/Samples/9 AprilTagSpatialAnchor/` (historical location).
+- **Pre-June correction subsystems (not in the shipping scene).**
+  `Unity-QuestVisionKit/Assets/_Scripts/Correction/` (controller drift
+  correctors + observer loggers) and the constellation corrector under
+  `Samples/9`. Kept for the older scenes; do not wire into the experiment
+  scenes uninvited.
 - **Analyst handoff doc.**
   `Unity-QuestVisionKit/Assets/_Scripts/Logging/LogAnalysisHandoff.md` is the
   contract with downstream analysis.
@@ -54,8 +66,12 @@ pipeline + session-logging infrastructure has been built up on the
 
 ## Current work + session handoff
 
-Active work is the **`SingleTagObstacle` branch** (simplified single/double-
-AprilTag obstacle placement). On any machine, read
+Active work is the **`SingleTagObstacle-Tier0` branch** (simplified single/
+double-AprilTag obstacle placement plus the Tier 0 hardening pass; it sits on
+top of `SingleTagObstacle`, which sits on `ControllerCorrections`). The app is
+in use for pilot data collection, so treat the shipping scene as production:
+additive changes, honest notes on what was and was not tested on a headset.
+On any machine, read
 `Unity-QuestVisionKit/Docs/SessionHandoff_SingleTagObstacle.md` **first** — it
 is the portable session handoff: what's built, what's next, per-machine setup
 (build config, Unity MCP registration), and hard-won Unity-MCP gotchas.

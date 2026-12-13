@@ -13,7 +13,9 @@ using UnityEngine;
 /// in-headset chords call; the headset+controllers flow is fully
 /// self-sufficient without this component.
 ///
-/// OFF by default (<see cref="startServerOnEnable"/>). Zero packages: plain
+/// The code default is OFF (<see cref="startServerOnEnable"/>), but BOTH
+/// experiment scenes serialize it ON since 2026-07-14 - so a shipped build
+/// listens on port 8787 on every network interface, with no auth. Zero packages: plain
 /// <see cref="HttpListener"/>. Connect from a laptop via
 /// `adb forward tcp:8787 tcp:8787` then http://localhost:8787/ (works on
 /// locked-down networks), or the headset's LAN IP.
@@ -45,7 +47,8 @@ using UnityEngine;
 public sealed class RemoteConsoleServer : MonoBehaviour
 {
     [Header("Server")]
-    [Tooltip("Start listening on enable. OFF by default — the console is optional support tooling.")]
+    [Tooltip("Start listening on enable. Code default is OFF, but both experiment scenes turn it ON " +
+             "(no auth, all network interfaces) - the console is optional support tooling.")]
     [SerializeField] private bool startServerOnEnable = false;
     [SerializeField] private int port = 8787;
 

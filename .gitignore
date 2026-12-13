@@ -131,3 +131,6 @@ Assets/.avatar_sdk_sample_assets_importer.txt
 # in git, and so the meta isn't un-ignored by the Assets/**/*.meta rule above.
 /Unity-QuestVisionKit/Assets/Resources/QuestBuildInfo.json
 /Unity-QuestVisionKit/Assets/Resources/QuestBuildInfo.json.meta
+
+# LibreOffice lock files (one was committed by accident)
+.~lock.*#
