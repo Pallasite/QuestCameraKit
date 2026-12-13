@@ -21,6 +21,7 @@ using UnityEngine;
 ///   PRESS R grip + Y (left)           Cycle AprilTag rot solver   [any]
 ///   PRESS R grip + X (left)           Open / close the trial picker [Ready/Paused]
 ///   HOLD X (left, picker open)        Commit the seek               [Ready/Paused]
+///   HOLD X (left, picker closed)      Continue an earlier session   [Ready, only while offered]
 ///
 /// The rot-solver cycle is a read-side diagnostic (mirrors the web console's
 /// cycleRotationSolver action — built for labs where the console is
@@ -67,7 +68,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class ExperimenterSessionControls : MonoBehaviour
 {
-    private enum HoldAction { None, Place, Recapture, StartTrials, Redo, CyclePreset, NextTrial, SeekTrial }
+    private enum HoldAction { None, Place, Recapture, StartTrials, Redo, CyclePreset, NextTrial, SeekTrial, ResumeSession }
 
     /// <summary>Which controller(s) a pattern plays on — the hand whose finger acts.</summary>
     private enum Hand { Left, Right, Both }
@@ -218,7 +219,10 @@ public sealed class ExperimenterSessionControls : MonoBehaviour
         {
             if (mod) TogglePicker();
             else if (_pickerActive) TryBeginHold(HoldAction.SeekTrial);
-            // X alone outside the picker is inert by design - no refusal, no hold.
+            // Crash recovery: while an earlier session is on offer, X alone
+            // (picker closed) is the hold that continues it.
+            else if (ResumeOfferPending()) TryBeginHold(HoldAction.ResumeSession);
+            // Otherwise X alone outside the picker is inert by design - no refusal, no hold.
         }
 
         TickPicker();
@@ -337,6 +341,7 @@ public sealed class ExperimenterSessionControls : MonoBehaviour
             HoldAction.CyclePreset => placement != null && placement.CyclePreset(),
             HoldAction.NextTrial => flow != null && flow.NextTrial(),
             HoldAction.SeekTrial => flow != null && flow.SeekToTrial(_seekCandidate),
+            HoldAction.ResumeSession => SessionResumeManager.Instance != null && SessionResumeManager.Instance.AcceptOffer(),
             _ => false,
         };
 
@@ -362,6 +367,7 @@ public sealed class ExperimenterSessionControls : MonoBehaviour
             HoldAction.NextTrial => r && !l && mod,
             HoldAction.CyclePreset => input.IsHeld(menuButton) && mod,
             HoldAction.SeekTrial => input.IsHeld(pickerButton) && !mod,
+            HoldAction.ResumeSession => input.IsHeld(pickerButton) && !mod,
             _ => false,
         };
     }
@@ -407,6 +413,14 @@ public sealed class ExperimenterSessionControls : MonoBehaviour
                 if (flow.CanSeekTrial) return true;
                 denyHint = "Trial picker works when Ready or Paused";
                 return false;
+            case HoldAction.ResumeSession:
+                // Ready only: the obstacle must be placed before trials can be
+                // positioned, exactly as for a normal start.
+                if (flow.Phase == SessionPhase.Ready && ResumeOfferPending()) return true;
+                denyHint = flow.Phase == SessionPhase.Setup
+                    ? "Place the obstacle first, then HOLD X to continue the earlier session"
+                    : "No earlier session to continue";
+                return false;
             default:
                 return false;
         }
@@ -424,8 +438,13 @@ public sealed class ExperimenterSessionControls : MonoBehaviour
         // Carries the candidate: the hold bar outranks the picker row, so without
         // this the commit would blank the one number being confirmed.
         HoldAction.SeekTrial => $"Go to trial {_seekCandidate}",
+        HoldAction.ResumeSession => SessionResumeManager.Instance != null
+            ? $"Continue at trial {SessionResumeManager.Instance.OfferTrialNumber}" : "Continue earlier session",
         _ => "",
     };
+
+    private static bool ResumeOfferPending()
+        => SessionResumeManager.Instance != null && SessionResumeManager.Instance.HasOffer;
 
     // Mirrors RemoteConsoleServer's cycleRotationSolver action: cycle, HUD
     // transient, haptic confirm (double on the LEFT — Y is a left-controller
@@ -603,6 +622,7 @@ public sealed class ExperimenterSessionControls : MonoBehaviour
         HoldAction.NextTrial => Hand.Right,   // R grip + R index
         HoldAction.CyclePreset => Hand.Both,
         HoldAction.SeekTrial => Hand.Left,    // X is a left-controller button
+        HoldAction.ResumeSession => Hand.Left, // X again
         _ => Hand.Both,
     };
 
@@ -635,6 +655,11 @@ public sealed class ExperimenterSessionControls : MonoBehaviour
                 // One long then two short, on the LEFT: must not be mistakable
                 // for Redo (2 short right) or Next trial (3 short right), its
                 // neighbours in the same phase.
+                PlaySeekPattern();
+                break;
+            case HoldAction.ResumeSession:
+                // Same meaning to the operator as a picker seek ("jumped to the
+                // trial I confirmed"), so the same signature.
                 PlaySeekPattern();
                 break;
         }

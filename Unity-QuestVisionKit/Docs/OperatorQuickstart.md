@@ -49,6 +49,23 @@ you: a floating panel always says what to do next.
    move the *trial number*, not the obstacle — close it before fine-tuning
    again.
 
+### Check the pre-flight line before you hand over the headset
+
+While you are in SETUP or READY the panel carries one extra line:
+
+- **"Pre-flight: all clear"** (green) - nothing needs you.
+- **"Pre-flight: N to check"** (amber) - something is worth a look, and the
+  line underneath says what (for example *"Participant: P000 is the
+  placeholder"*, *"Headset battery: 48% - may not last a long session"*,
+  *"Sessions on headset: 44 on the headset - copy data to the PC soon"*).
+- **"Pre-flight: N to fix"** (red) - something that would spoil the session:
+  no trial list, data not being recorded, a controller missing, headset
+  battery under 30%, storage nearly full, cameras not running.
+
+Press the **right stick** (diagnostics view) to see all ten checks with their
+values. The list is **advice, not a lock**: the app still lets you start, and
+what the list said at the moment you started is written into the data.
+
 ## Starting the walks
 
 7. Hand the headset to the participant (keep both controllers).
@@ -101,7 +118,7 @@ you feel one **long dull buzz** instead, never the success pattern.
 | 2 short **right** | Redo armed |
 | 3 short **right** | Skipped to next trial |
 | 2 soft **left** | Trial picker opened |
-| 1 **long** + 2 short **left** | Jumped to the trial you picked |
+| 1 **long** + 2 short **left** | Jumped to the trial you picked, or continued an earlier session (HOLD X) |
 | 1 tiny tick while picking | You are at the first/last trial in the file |
 | 3 soft **both** | Condition preset changed |
 | 1 **long strong both** | **PAUSED** |
@@ -126,6 +143,33 @@ for Start/Pause/Redo/**Prev-Next trial** and the diagnostic toggles
 solver for internal validation; the "Rot solver" status row shows the active
 mode and configured tag size) used for on-device testing. It also works
 over Wi-Fi via the headset's IP, port 8787.
+
+## If the app closed in the middle of a session
+
+A crash, a flat battery or an accidental quit no longer means starting the
+trial list from the top. The app keeps a small bookmark of where the session
+is.
+
+1. Start the app again (charge or swap the headset first if that was the
+   cause).
+2. The SETUP panel shows **"Earlier session stopped at trial 37 (4 min
+   ago)."** if it has a bookmark it trusts.
+3. **Place the obstacle as usual** (steps 2-4 above). Placement is never
+   restored from the bookmark - you always place and check it fresh.
+4. In READY, **HOLD X** (left controller) for about a second. You feel one
+   long then two short buzzes in the left hand and the panel shows trial 37.
+   The redo and skip counts carry over.
+5. Hand over the headset and **HOLD BOTH triggers** to start, as always. The
+   walk that was interrupted is walked again.
+
+Not what you want? Just start normally (HOLD BOTH triggers) and the offer is
+dropped. The app only offers when it is safe to: **same participant ID, same
+trial list, less than 3 hours ago, and the earlier session had not finished.**
+If any of those is not true there is no offer - use the trial picker
+(R-grip + X) to go to the trial you need instead.
+
+The data for that visit is then in **two session folders** (before and after
+the restart). Copy both; the second one records which folder it continues.
 
 ## Ending
 
@@ -177,8 +221,17 @@ Every app launch creates a folder under
 `Android/data/<package>/files/Sessions/` with three files: `session.log` and
 `session.json` (debug info) and **`<participant>_<timestamp>.csv` — the
 experiment data; this is the file the analyst needs.** Folders from idle
-launches are harmless to delete; the headset also auto-deletes all but the
-newest 50 on its own.
+launches are harmless to delete.
+
+**Copy sessions to the PC regularly.** Until they are copied, the headset is
+the only place the data exists. The headset tidies up after itself, but only
+idle launches: beyond the newest 50 folders it removes those with no walks in
+them, and **never a folder that holds walk data**. The pre-flight line reminds
+you when sessions are piling up.
+
+*Builds made before 2026-12-13 are not that careful: they delete the oldest
+folders whatever is in them. If the headset still runs one of those, copy the
+sessions off before anything else.*
 
 ## If something looks wrong
 
@@ -189,6 +242,7 @@ newest 50 on its own.
 | Obstacle is in the wrong spot | R-grip + LEFT trigger (hold) to re-place, or nudge with thumbsticks |
 | Nothing responds | Check controller batteries; the panel's diagnostics view (press right-stick) shows system status |
 | Started trials too early | Press Start to pause, fix things, press Start to resume |
+| App closed / headset died mid-session | Relaunch, place the obstacle, HOLD X in READY - see "If the app closed in the middle of a session" |
 
 ## Changing experimental conditions (A/B testing)
 

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Off-device checks for the experiment's plain-C# decision logic.
+       Run from this folder:  dotnet run
+       No packages are downloaded; the sources are linked from the Unity project. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\Unity-QuestVisionKit\Assets\_Scripts\Experiment\TrialCondition.cs" Link="Linked\TrialCondition.cs" />
+    <Compile Include="..\..\Unity-QuestVisionKit\Assets\_Scripts\Experiment\TrialListFingerprint.cs" Link="Linked\TrialListFingerprint.cs" />
+    <Compile Include="..\..\Unity-QuestVisionKit\Assets\_Scripts\Experiment\SessionCheckpoint.cs" Link="Linked\SessionCheckpoint.cs" />
+    <Compile Include="..\..\Unity-QuestVisionKit\Assets\_Scripts\Experiment\PreflightCheck.cs" Link="Linked\PreflightCheck.cs" />
+    <Compile Include="..\..\Unity-QuestVisionKit\Assets\Scripts\QuestBuild\SessionRetention.cs" Link="Linked\SessionRetention.cs" />
+  </ItemGroup>
+</Project>

@@ -170,8 +170,14 @@ session folder is the signal that the session ran on a production build.
 **On-device session retention across re-installs.** `adb install -r` (used by
 `Tools/Install-LatestAPK.ps1` and the Build Panel's auto-deploy flow) preserves
 the app's `persistentDataPath`, so `Sessions/<sessionId>/` folders from previous
-builds remain on the device after a new install. The dev-side `SessionLogger`
-trims folders beyond `maxSessionsRetainedOnDevice` (default 50) on each launch.
+builds remain on the device after a new install. On each launch the dev-side
+`SessionLogger` clears old folders beyond the newest
+`maxSessionsRetainedOnDevice` (default 50) - **but, from the 2026-12-13 build
+on, only idle launches**: a folder whose experiment CSV has at least one
+`walk_event` row is never deleted automatically (`QuestBuild.SessionRetention`;
+anything it cannot read is kept too). Builds before that date deleted the
+oldest folders whatever they held, so **a gap in an older headset's session
+history may be deleted data, not days without sessions**.
 The deploy flow also pre-pulls existing sessions before installing, so the
 local `<apkBase>.sessions/` mirror is always current — you can additionally run
 `Tools/Pull-Sessions.ps1` (with optional `-Cleanup`) at any time to refresh or
@@ -353,6 +359,11 @@ Sparse lifecycle markers. The `subtype` column distinguishes them.
 | `rigid_body_baseline`       | Once after a successful baseline capture  | `mean_distance_m=...;stddev_distance_m=...;mean_rot_deg=...;stddev_rot_deg=...;distance_tolerance_m=...;rotation_tolerance_deg=...;validation_enforced=...;samples=...` |
 | `reconnect_moved`           | A controller reconnected far from its last-known-good pose | `side=L\|R;moved_m=...;warn_threshold_m=...` |
 | `trial_seek` (2026-08-18)   | Operator seeked to an arbitrary trial with the in-headset picker (Ready or Paused only) | `from=...;to=...;phase=Ready\|Paused;abandoned=0\|1` — `abandoned=1` pairs with a `walk_phase=abandoned` row and a `SkipCount` increment; `abandoned=0` means no walk was in flight and no abandoned row was written |
+| `trial_csv_origin` (2026-12-12) | Once per trial-list load | `origin=template\|template_copy\|pushed;file_text_fp=...;template_text_fp=...` — `pushed` is a real lab list; `template`/`template_copy` mean the session ran the PLACEHOLDER list that ships in the APK |
+| `resume_check` (2026-12-12) | Once per launch | `verdict=Offer\|NoCheckpoint\|...` (+ `prev_session`, `prev_trial`, `age_min` when an earlier checkpoint existed) — whether "continue the earlier session" was offered, and why not |
+| `session_resume` (2026-12-12) | Operator continued an interrupted session | `prev_session=...;trial=...;prev_phase=...;prev_saved_utc=...;age_min=...;redo=...;skip=...` — **this CSV is the second half of a visit**; the first half is in the `prev_session` folder |
+| `resume_declined` (2026-12-12) | Offer shown, operator started normally | `prev_session=...;prev_trial=...;started_at_trial=...` |
+| `preflight` (2026-12-12)    | Once, when trials first start | `fails=...;warns=...;unknown=...;<check>=ok\|warn\|fail\|unknown ...;headset_batt=...;ctrl_batt_l=...;ctrl_batt_r=...;free_mb=...;sessions_on_device=...;sessions_kept=...;hz=...;dev_build=0\|1;template_list=0\|1\|n/a` — the readiness list as the operator saw it at Start (advisory; never blocks) |
 | `obstacle_placer_lock`      | The `ControllerObstaclePlacer` lock-toggle fired | `locked=0\|1;anchor=0\|1` |
 | `controller_corrector_activated`   | `ControllerDriftCorrector.Activate()` succeeded — anchor reference captured | varies (write-mode + gate config) |
 | `controller_corrector_deactivated` | `ControllerDriftCorrector.Deactivate()` called    | (empty) |
@@ -1048,6 +1059,21 @@ corrects in its position output).
 
 ## Known data caveats
 
+- **One visit can span two session folders (from 2026-12-12).** If the app
+  crashed or the headset died mid-session, the operator can continue in a new
+  launch. The second CSV then carries a `session_event subtype=session_resume`
+  row whose `prev_session=` names the first folder. To analyse the visit,
+  concatenate first -> second; trial numbers are preserved. The walk that was
+  in flight at the interruption shows as a `walk_phase=start` with no matching
+  `end` at the tail of the first file and is repeated at the head of the
+  second — drop the orphan `start`. `timestamp_session` restarts at 0 in the
+  second file; use each file's `session_start` `unix_ms` to put both on one
+  wall clock. Full subtype details are in `SessionLoggerSchema.md`.
+- **Check `trial_csv_origin` before trusting the trial list (from
+  2026-12-12).** `origin=template` or `template_copy` means the session ran the
+  placeholder list baked into the APK, not a list the lab pushed. Before this
+  date that cannot be told from the data: `trial_csv` reports `source=runtime`
+  for a leftover template copy.
 - **`position_valid_L` / `position_valid_R` are unreliable as "is the controller actually being optically seen"**. `OVRInput.GetControllerPositionValid` returns `true` even when the runtime is extrapolating from a stale fix (IMU dead-reckoning). For drift-correction decisions, cross-check against `velocity_*_mps` from the same row (sudden large velocities while a controller should be static is the dead-reckoning signature).
 - **Sources go silent when out of their working range**. `controller_placer` is the obvious one (only emits while a lock is held), but in Phase 2 other sources will also gate themselves. Absence of rows is not failure — it's "nothing meaningful to report." Phase 2 will add `source_state_change` rows on the transitions; current data has no such transitions.
 - **Battery is sampled once per minute**, not per snapshot. `battery_L/R_percent` on a `state_snapshot` is the most recent sample, not necessarily this-frame.

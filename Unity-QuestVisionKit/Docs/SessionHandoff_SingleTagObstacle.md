@@ -10,6 +10,109 @@ over a 45-90 min session (not a hard <1 cm guarantee).
 
 ---
 
+## UPDATE 2026-12-12 — Stable-release pass: tidy, crash recovery, pre-flight
+
+Written from a cloud session with **no Unity Editor and no headset**. Read the
+verification paragraph before trusting any of it.
+
+**What changed**
+
+- **Tidy (no behavior change).** `TrialLoopActivator` (obsolete, in no scene
+  or prefab) is deleted; `CLAUDE.md` now names the shipping scene and this
+  branch; stale notes in `SingleTagObstacleScene_Setup.md` and the
+  `RemoteConsoleServer` comments are corrected (the console is ON in both
+  experiment scenes, with no password, on all network interfaces - the old
+  comment said otherwise).
+- **Crash recovery** - `SessionResumeManager` + `SessionCheckpoint` (+
+  `SessionResumeRules`, `TrialListFingerprint`). A small bookmark file,
+  `persistentDataPath/session_checkpoint.txt`, is rewritten whenever the phase
+  or trial changes once trials have started, and on app pause. On the next
+  launch, if the participant ID and trial list match, it is under 3 h old and
+  the session had not completed, the Setup/Ready panel offers to continue;
+  the operator accepts with **HOLD X in Ready**. Accepting goes through
+  `SessionFlowController.SeekToTrial` (the trial picker's path) and
+  `RestoreCounters`. **Placement is never restored** - the operator places
+  fresh every launch (anchor-persistence resume was rejected on 2026-08-04 and
+  stays rejected).
+- **Pre-flight list** - `PreflightMonitor` + `PreflightEvaluator`. Ten checks
+  (trial list, participant, data recording, headset battery, controllers, free
+  storage, sessions on headset, display rate, cameras, build), sampled once a
+  second in Setup/Ready only, one summary line on the panel and the full list
+  in the diagnostics view. **Advisory - it never blocks Start.** What it said
+  is logged once when trials start.
+- **Trial-list origin.** `TrialLoader` now records whether the list is a
+  pushed file or the built-in template (including the template *copy* an
+  earlier launch left on the device, which used to log as `source=runtime`).
+- **Data contract** - five new `session_event` subtypes and `fingerprint=` on
+  `trial_csv`; both analyst docs updated in the same commits. Schema stays v1.
+
+**How it is wired - no scene edits.** Both new components create themselves
+after scene load (`[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`) and only
+when the scene has a `SessionFlowController`, so the Scratch and Lifted scenes
+get them identically and the older scenes are untouched. To switch either off
+without a code change there is currently no toggle - delete the bootstrap
+method or revert the commit.
+
+**Verification - what was and was not done**
+
+- Done: the decision logic (resume rules, checkpoint read/write, fingerprint,
+  pre-flight thresholds) is pure C# with no Unity types and has an off-device
+  test runner: `cd Tests/OffDevice && dotnet run` (64 checks, all passing; it
+  caught one real bug in date parsing).
+- Done: the changed and new scripts type-check against Unity 2021.3 reference
+  assemblies with hand-written stand-ins for the Meta SDK and TextMeshPro.
+- **NOT done: compiled in the real Unity 6 project. NOT done: run on a
+  headset.** First job on a machine with Unity: open the project, confirm a
+  clean compile, then run sections **6a and 6b of `DeviceTestScript.md`**.
+  Do not hand a build with these changes to the operator before that.
+- The new `.meta` files were written by hand (GUID only); Unity will fill in
+  the rest on first import - commit whatever it rewrites.
+
+**Decisions from the lab (2026-12-13)**
+
+- A red pre-flight item stays a warning for the pilot; it does not block Start.
+- The web console stays as it is (on, reachable over the same network and
+  over USB) - decided 2026-12-13: ease of connecting matters more here.
+- The tag filter stays empty on purpose - decided 2026-12-13: any tag is
+  accepted, the lab may print a new one at will.
+
+**Added 2026-12-13 - old-session clean-up no longer deletes walk data.**
+The dev-side logger used to delete all but the newest 50 session folders at
+every launch, real sessions included. It now goes through
+`QuestBuild.SessionRetention`: beyond the newest 50, a folder is deleted only
+if its experiment CSV has no `walk_event` row; anything unreadable is kept.
+The work runs off the main thread, and a small cache
+(`persistentDataPath/session_keep_index.txt`) avoids re-reading kept folders.
+Covered by the off-device tests; **not run on a headset** - section 6c of
+`DeviceTestScript.md`. Until a build with this change is on the headset, the
+old behavior is still live there: copy sessions off first.
+
+**Added 2026-12-13 - archive.** The seven upstream demo samples
+(`Samples/1` to `7`), the four Triangle scenes, the three early AprilTag test
+scenes, `_Recovery`, the root-level analysis files and the root ZXing folder
+moved to `Archive/` at the repository root (outside `Assets`, so Unity no
+longer imports or compiles them). `Archive/README.md` lists everything and how
+to restore it. The build-scene list now holds only the two experiment scenes.
+A static scan found nothing left in the project that refers to the archived
+files; **the project has not been opened in Unity since**, so the first open
+will re-import and is the real test. If Unity reports a missing script or
+asset on the Scratch or Lifted scene, move the named folder back and say so.
+The `analysis_2026-05-21/` folder mentioned further down is now
+`Archive/analysis/analysis_2026-05-21/`.
+
+**Pilot baseline.** The newest headset build on the main PC is
+`QVK-SoloTag_0.1.0_2026-08-18_1609_b81712a-dirty_dev.apk` (development build,
+made from `b81712a` plus unsaved changes). Those changes were committed later
+as `2175c80`, so `2175c80` is the closest saved version to what the pilot
+runs. Unconfirmed until a session's `session.json` from the headset is read;
+no git tag exists for it yet.
+
+The wider review (what is fragile, what is dead weight, proposed order of
+refactor steps) lives outside the repo in the project's architecture review
+document.
+
+---
+
 ## UPDATE 2026-08-18 — Display rate is now app-owned (default 72 Hz)
 
 Field observation: capping the headset to 72 Hz felt markedly smoother than the

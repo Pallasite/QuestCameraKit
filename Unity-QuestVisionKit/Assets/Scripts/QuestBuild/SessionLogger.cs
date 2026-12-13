@@ -115,7 +115,14 @@ namespace QuestBuild
             Application.logMessageReceivedThreaded += OnLog;
             Application.quitting += OnQuitting;
 
-            RollOldSessions(SessionPaths.SessionsRoot, Math.Max(1, build.maxSessionsRetainedOnDevice));
+            // Old-session clean-up. Paths are read here (main thread only API);
+            // the file work runs off the main thread so a large backlog cannot
+            // hitch the launch. It never touches the newest folders, so it
+            // cannot race this launch's own writers.
+            string sessionsRoot = SessionPaths.SessionsRoot;
+            string keepIndexPath = Path.Combine(Application.persistentDataPath, "session_keep_index.txt");
+            int keep = Math.Max(1, build.maxSessionsRetainedOnDevice);
+            System.Threading.Tasks.Task.Run(() => RollOldSessions(sessionsRoot, keep, keepIndexPath));
         }
 
         void WriteHeader(BuildInfo build)
@@ -244,38 +251,24 @@ namespace QuestBuild
             catch { /* swallow */ }
         }
 
-        static void RollOldSessions(string sessionsRoot, int keep)
+        /// <summary>
+        /// Clear old session folders - but only idle launches. A folder that
+        /// holds walk data is never deleted here (see <see cref="SessionRetention"/>);
+        /// it stays until it is copied off and cleared on purpose.
+        /// </summary>
+        static void RollOldSessions(string sessionsRoot, int keep, string keepIndexPath)
         {
             try
             {
-                var info = new DirectoryInfo(sessionsRoot);
-                if (!info.Exists) return;
-
-                // New layout: each immediate subdir is one session bundle. Keep
-                // the newest `keep` by mtime; delete the rest recursively.
-                var oldDirs = info.GetDirectories()
-                    .OrderByDescending(d => d.LastWriteTimeUtc)
-                    .Skip(keep)
-                    .ToList();
-                foreach (var d in oldDirs)
+                var r = SessionRetention.Roll(sessionsRoot, keep, keepIndexPath);
+                if (r.Deleted > 0 || r.KeptWithWalkData > 0 || r.DeleteErrors > 0)
                 {
-                    try { d.Delete(recursive: true); } catch { }
-                }
-
-                // Legacy cleanup: flat <id>.log + <id>.json pairs at the root from
-                // earlier Phase 2 builds (pre-folder layout). Trim by the same cap.
-                var orphanLogs = info.GetFiles("*.log")
-                    .OrderByDescending(f => f.LastWriteTimeUtc)
-                    .Skip(keep)
-                    .ToList();
-                foreach (var log in orphanLogs)
-                {
-                    var sidecar = Path.ChangeExtension(log.FullName, ".json");
-                    try { log.Delete(); } catch { }
-                    try { if (File.Exists(sidecar)) File.Delete(sidecar); } catch { }
+                    Debug.Log($"[QuestBuild] Session clean-up: removed {r.Deleted} idle launch folder(s), " +
+                              $"kept {r.KeptWithWalkData} older folder(s) that hold walk data" +
+                              (r.DeleteErrors > 0 ? $", {r.DeleteErrors} could not be removed" : "") + ".");
                 }
             }
-            catch { /* swallow */ }
+            catch { /* swallow - clean-up must never break a launch */ }
         }
     }
 

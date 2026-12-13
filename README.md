@@ -1,3 +1,5 @@
+> **About this fork.** This copy is used for a kinesiology gait experiment at UW-Madison (a virtual obstacle placed from a floor AprilTag on a Meta Quest 3). The app that ships is the `Single Tag Obstacle - Scratch` scene; start with `CLAUDE.md` and `Unity-QuestVisionKit/Docs/SessionHandoff_SingleTagObstacle.md`. The original samples 1 to 7 described below are parked in `Archive/Unity-Assets/Samples/`; the rest of this page is the upstream project's own description.
+
 QuestCameraKit is a collection of template and reference projects demonstrating how to use Meta Quest’s new **Passthrough Camera API** `(PCA)` for advanced AR/VR vision, tracking, and shader effects.
 
 [![Follow on X](https://img.shields.io/twitter/follow/xrdevrob?style=social)](https://x.com/xrdevrob)

@@ -69,9 +69,10 @@ You only supply the **obstacle prefab** (visual mesh + any `ObstacleVisualCycler
 - **`TrialSequencer`** → assign `obstacleController`
 - **`ObstacleController`** → leave `corrector` **empty**; its `manualTarget` is set
   at runtime by the placement controller. Tune `resetDistance` / `timeBuffer`.
-- **`TrialLoopActivator`** → assign `obstacleController`, `trialSequencer`, and
-  (recommended) `placement`. This is the piece that actually **arms** the loop —
-  without it, trials load but never perturb/reset/advance (the field bug).
+- **`SessionFlowController`** → wiring auto-resolves. This is the piece that
+  **arms** the loop, and only on an explicit Start-trials hold (Ready -> Running).
+  (It replaced `TrialLoopActivator`, which armed on placement and was removed
+  from the scenes on 2026-07-06 and from the code on 2026-12-12.)
 - **`SessionLoggerTrialSubscriber`** → assign `trialSequencer` + `obstacleController`
 - **`TrialDiagnosticsHUD`** → assign `obstacleController` (+ TMP label)
 
@@ -92,7 +93,8 @@ You only supply the **obstacle prefab** (visual mesh + any `ObstacleVisualCycler
 1. App starts; AprilTag pipeline begins detecting.
 2. Experimenter looks at the tag from < 1 m. Once the pose is stable, the obstacle
    is **placed** (anchor created in the Anchored variant) and becomes visible.
-   `TrialLoopActivator` arms the loop on placement.
+   The session moves to READY; nothing is armed yet. The operator's
+   Start-trials hold (both triggers) arms the loop via `SessionFlowController`.
 3. Finesse-nudge the obstacle to taste (the baked-in offset layer).
 4. Participant walks; trials perturb / reset / advance automatically.
 5. In `Deferred` policy the obstacle holds still during each walk; the tag-measured

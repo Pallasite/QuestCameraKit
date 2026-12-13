@@ -208,8 +208,13 @@ Session-flow events (UX pass, all additive — still schema v1):
 | `trial_skip` | experimenter manually jumped to the next/previous trial (chord or web console; 2026-07-14, additive) | `from=..;to=..;phase=Running\|Paused` — `to` is the nearest EXISTING trial number in that direction (2026-08-04: navigation steps over CSV numbering gaps) |
 | `trial_seek` (2026-08-18, additive) | experimenter jumped to an ARBITRARY trial with the in-headset trial picker (R-grip+X, HOLD X to commit) | `from=..;to=..;phase=Ready\|Paused;abandoned=0\|1` — absolute seek, not a step, and only allowed between walks. `abandoned=1` means a live walk was left behind (a matching `walk_phase=abandoned` row exists and `SkipCount` incremented); `abandoned=0` means no walk was in flight (a Ready-phase seek before the session starts, or a seek right after reopening from Complete) and there is deliberately NO `abandoned` walk row. |
 | `application_pause` / `application_resume` | headset doffed/donned (OS pause) | (empty) — pause also forces a writer flush |
-| `trial_csv` (2026-08-04, additive) | once per trial-CSV load | `source=runtime\|template;rows=..;min=..;max=..;duplicates=..;gaps=..;invalid_lines=..` — structural summary of the loaded file; nonzero `duplicates`/`gaps`/`invalid_lines` also shows on the Setup HUD |
+| `trial_csv` (2026-08-04, additive) | once per trial-CSV load | `source=runtime\|template;rows=..;min=..;max=..;duplicates=..;gaps=..;invalid_lines=..;fingerprint=..` — structural summary of the loaded file; nonzero `duplicates`/`gaps`/`invalid_lines` also shows on the Setup HUD |
 | `trial_csv_error` (2026-08-04, additive) | trial CSV missing or unparseable | the error text (also shown on the Setup HUD) |
+| `trial_csv_origin` (2026-12-12, additive) | once per trial-CSV load, right after `trial_csv` | `origin=template\|template_copy\|pushed;file_text_fp=..;template_text_fp=..` — says whether the list this session ran was the lab's own pushed file or the PLACEHOLDER template that ships inside the APK. `template` = no file on the device, the built-in template was loaded (and copied to the device). `template_copy` = a file was on the device but its text is identical to the built-in template (the copy an earlier launch left behind — `trial_csv` reports this as `source=runtime`, which on its own is misleading). `pushed` = the file differs from the template. The two `*_text_fp` values are fingerprints of the raw file text (line endings and blank lines normalised) |
+| `resume_check` (2026-12-12, additive) | once per launch, when the trial list has loaded | `verdict=Offer\|NoCheckpoint\|Unreadable\|NotStarted\|Completed\|ParticipantChanged\|TrialListChanged\|TooOld\|TrialMissing\|ClockSkew` plus, when an earlier checkpoint was read, `;prev_session=..;prev_phase=..;prev_trial=..;prev_saved_utc=..;age_min=..` (or `;read_error=..`). Records whether the operator was offered "continue the earlier session" and, if not, why. `Offer` alone does NOT mean the session was continued — look for `session_resume` |
+| `session_resume` (2026-12-12, additive) | operator accepted the offer (HOLD X in Ready) | `prev_session=..;trial=..;prev_phase=..;prev_saved_utc=..;age_min=..;redo=..;skip=..` — this launch continues the launch whose folder is `prev_session`, starting at `trial`, with that launch's redo/skip counters carried over. Preceded by a `trial_seek` row (the jump itself goes through the trial picker's code path). Join the two CSVs on this row |
+| `resume_declined` (2026-12-12, additive) | an offer was showing and the operator started trials without taking it | `prev_session=..;prev_trial=..;started_at_trial=..` |
+| `preflight` (2026-12-12, additive) | once per launch, at the first Ready -> Running (trials started) | `fails=..;warns=..;unknown=..` then one `<id>=ok\|warn\|fail\|unknown` per check (`trial_list`, `participant`, `logger`, `headset_battery`, `controllers`, `storage`, `stored_sessions`, `display`, `cameras`, `build`), then the measured values `headset_batt=..;ctrl_batt_l=..;ctrl_batt_r=..;free_mb=..;sessions_on_device=..;sessions_kept=..;hz=..;dev_build=0\|1;template_list=0\|1\|n/a`. The readiness list is ADVISORY — a `fail` did not stop the session; this row is the record of what the operator was shown when they started |
 | `finesse_nudge` / `finesse_reset` (2026-08-04, additive) | every finesse thumbstick nudge / offset reset | `axis=X\|Z\|Y\|yaw;step_m=..\|step_deg=..` or `kind=position\|rotation\|all`, plus `fine=0\|1;local_pos=x\|y\|z;local_yaw_deg=..` (the RESULTING offset — reconstruct the offset timeline without integrating deltas). Emitted unconditionally: the finesse layer moves the primary measurement, so it is never mutable without evidence. Nudges are also phase-gated to Setup/Ready/Paused when a `SessionFlowController` exists. |
 | `display_frequency` (retro-documented 2026-08-18; emitted since the component landed) | boot, and from 2026-08-18 on every runtime re-apply | `requested=..;applied=..;supported=0\|1;before=..;available=[72,80,90,..];cpu_level=..;gpu_level=..;reason=boot\|context_menu\|console\|hmd_mounted\|external_change` — the display refresh the session actually ran at, and the only record of it. **`applied=` is unverified in pre-2026-08-18 files** (the set is asynchronous but was read back on the same frame), and before that date the rate was applied only at `Start()`, so a mid-session doff/don could silently revert it. `cpu_level`/`gpu_level` changed from ints (0..4) to `ProcessorPerformanceLevel` names (`PowerSavings`/`SustainedLow`/`SustainedHigh`/`Boost`) on 2026-08-18. See `LogAnalysisHandoff.md` before pooling sessions across that date. |
 | `conventions` (2026-08-04, additive) | once at boot | `rot_semantics=yaw_flattened;perturb_axis=horizontal_walk_dir;trigger_metric=xz;reset_metric=3d;pivot=prefab_origin_on_tag_plane;tag_size_m=..;rot_solver=..;sampler_hz=..;pending_max_age_s=..` — the measurement semantics of this build, so a CSV is self-describing without git archaeology. Note `trigger_metric=xz` vs `reset_metric=3d`: the trigger check projects to the floor plane while the auto-reset uses full 3-D head distance (so an eye-height ~1.6 m head must be ~2.5 m out on the floor for a 3 m reset radius) — a deliberate self-report of an asymmetry that predates this row. |
@@ -358,3 +363,30 @@ On the Quest, sessions land in `Application.persistentDataPath` which maps to
   did nothing, so **CPU/GPU levels in pre-2026-08-18 sessions were inert
   regardless of what the scene serialized**. No columns changed;
   `Tools/Validate-Session.ps1` is unaffected.
+- **v1 (additive, no bump — 2026-12-12, stable-release pass)** — crash
+  recovery and pre-flight. New session_events `resume_check`,
+  `session_resume`, `resume_declined`, `preflight` and `trial_csv_origin`
+  (see the subtype table); `trial_csv` gains `fingerprint=` (an order- and
+  whitespace-independent fingerprint of the parsed trial rows, so two
+  sessions can be checked for "same trial list" without the file). A session
+  interrupted by a crash, a dead battery or an accidental quit can now be
+  continued in a NEW launch: the data then spans two session folders (two
+  CSVs), linked by the `session_resume` row in the second one. Walk rows keep
+  their trial numbers, so concatenating the two files in `prev_session` ->
+  current order gives the whole visit; the interrupted walk appears as a
+  `start` with no `end` at the tail of the first file and is walked again at
+  the head of the second. Also from this date: before it, a session that ran
+  the built-in placeholder trial list is indistinguishable from one that ran
+  a pushed list after the first launch (`trial_csv` says `source=runtime` for
+  both) — `trial_csv_origin` closes that. A new file
+  `session_checkpoint.txt` sits beside (not inside) the `Sessions/` folder; it
+  is app working state, not data, and analysts can ignore it. No columns
+  changed; `Tools/Validate-Session.ps1` is unaffected. **Not yet run on a
+  headset as of this entry.**
+- **Retention change (2026-12-13, no schema change)** — the on-launch clean-up
+  of old session folders no longer deletes a folder that holds walk data (any
+  `walk_event` row in its experiment CSV); only idle launches beyond the newest
+  `maxSessionsRetainedOnDevice` are cleared. Earlier builds deleted the oldest
+  folders regardless of content. A second working-state file,
+  `session_keep_index.txt`, sits beside the `Sessions/` folder (a cache of
+  which old folders were found to hold walk data); analysts can ignore it.
